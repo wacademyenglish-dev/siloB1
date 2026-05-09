@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WOLFLIX: Invasion Assessment</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Jura:wght@400;600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        defcon: {
+                            black: '#000000',
+                            dark: '#0f172a',
+                            green: '#22c55e',
+                            red: '#ef4444',
+                            amber: '#f59e0b',
+                            text: '#f8fafc',
+                            muted: '#64748b'
+                        }
+                    },
+                    fontFamily: {
+                        tech: ['Jura', 'sans-serif'],
+                        base: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #020617;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            background-image: 
+                linear-gradient(rgba(34, 197, 94, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34, 197, 94, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        /* Mobile Container Simulation */
+        #mobile-container {
+            width: 100%;
+            max-width: 400px;
+            height: 100dvh;
+            max-height: 850px;
+            background-color: #000000;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 50px rgba(34, 197, 94, 0.2);
+            border: 1px solid rgba(34, 197, 94, 0.2);
+        }
+
+        @media (min-width: 480px) {
+            #mobile-container {
+                height: 90vh;
+                border-radius: 1rem;
+                border: 2px solid #1e293b;
+            }
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Screen Transitions */
+        .screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            background-color: #000000;
+            transform: translateX(100%);
+            transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 10;
+        }
+        .screen.active { transform: translateX(0); z-index: 20; }
+        .screen.previous { transform: translateX(-100%); z-index: 10; }
+
+        /* Option Buttons (Military Style) */
+        .option-btn {
+            background-color: rgba(15, 23, 42, 0.6);
+            border: 1px solid #1e293b;
+            color: #f8fafc;
+            font-family: 'Jura', sans-serif;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+            text-align: left;
+            padding: 1rem;
+            border-radius: 0.25rem;
+            width: 100%;
+            font-weight: 600;
+        }
+        .option-btn::before {
+            content: ''; position: absolute; left: 0; top: 0; height: 100%; width: 4px;
+            background: #22c55e; opacity: 0; transition: opacity 0.2s;
+        }
+        .option-btn.selected {
+            border-color: #22c55e;
+            background-color: rgba(34, 197, 94, 0.1);
+            box-shadow: 0 0 15px rgba(34, 197, 94, 0.2);
+        }
+        .option-btn.selected::before { opacity: 1; }
+        .option-btn.correct { border-color: #22c55e; color: #4ade80; background-color: rgba(34, 197, 94, 0.1); }
+        .option-btn.wrong { border-color: #ef4444; color: #fca5a5; background-color: rgba(239, 68, 68, 0.1); }
+
+        /* Tech Button */
+        .tech-btn {
+            background: transparent;
+            color: #22c55e;
+            border: 1px solid #22c55e;
+            font-family: 'Jura', sans-serif;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.2s;
+            box-shadow: inset 0 0 10px rgba(34, 197, 94, 0.2), 0 0 10px rgba(34, 197, 94, 0.2);
+            width: 100%;
+            padding: 1rem;
+            border-radius: 0.25rem;
+        }
+        .tech-btn:hover:not(:disabled) {
+            background: rgba(34, 197, 94, 0.2);
+            box-shadow: inset 0 0 20px rgba(34, 197, 94, 0.4), 0 0 20px rgba(34, 197, 94, 0.4);
+        }
+        .tech-btn:disabled {
+            background: #0f172a;
+            color: #475569;
+            border-color: #1e293b;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        /* Radar Animation */
+        .radar-mini {
+            position: relative; overflow: hidden; border-radius: 50%;
+            box-shadow: inset 0 0 20px rgba(34, 197, 94, 0.4); border: 2px solid #22c55e;
+        }
+        .radar-mini::before {
+            content: ''; position: absolute; inset: 0;
+            background: conic-gradient(from 0deg, transparent 70%, rgba(34, 197, 94, 0.6) 100%);
+            animation: spin 3s linear infinite;
+        }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+    </style>
+</head>
+<body>
+
+    <!-- DEVICE CONTAINER -->
+    <div id="mobile-container">
+
+        <!-- STATUS BAR -->
+        <div class="h-8 bg-black/80 text-defcon-green flex justify-between items-center px-4 text-[10px] font-tech z-50 shrink-0 border-b border-defcon-green/30">
+            <span>SAT-LINK: SECURE</span>
+            <div class="flex gap-3 items-center">
+                <span>DEFCON 3</span>
+                <span class="animate-pulse">●</span>
+            </div>
+        </div>
+
+        <!-- SCREEN 1: LOGIN -->
+        <div id="screen-login" class="screen active flex items-center justify-center p-8 text-center">
+            <div class="z-10 w-full flex flex-col items-center">
+                <div class="w-32 h-32 radar-mini flex items-center justify-center mb-10 bg-black">
+                    <span class="text-6xl z-10 relative">🌍</span>
+                </div>
+                
+                <h2 class="font-tech text-xs tracking-[0.3em] text-defcon-green mb-2 uppercase">Global Defense Grid</h2>
+                <h1 class="font-tech text-4xl font-black tracking-widest mb-6 text-white uppercase drop-shadow-[0_0_10px_rgba(34,197,94,0.5)]">INVASION</h1>
+                <p class="font-base text-sm text-defcon-muted mb-12 leading-relaxed bg-defcon-dark/50 p-4 rounded border border-white/5 italic">
+                    "Assess the threat level. Prove your mastery of speculation and future predictions."
+                </p>
+
+                <button onclick="startQuiz()" class="tech-btn text-xl">
+                    [ INITIATE SCAN ]
+                </button>
+            </div>
+        </div>
+
+        <!-- SCREEN 2: QUIZ -->
+        <div id="screen-quiz" class="screen flex flex-col">
+            <!-- Header -->
+            <header class="bg-black/90 border-b border-defcon-green/30 p-4 shrink-0 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-defcon-green text-lg">📡</span>
+                    <span class="font-tech text-white uppercase tracking-widest text-[10px]" id="q-category">Analysis</span>
+                </div>
+                <span class="font-tech text-defcon-green font-bold text-xs bg-defcon-green/10 px-2 py-1 border border-defcon-green/30 rounded" id="q-counter">1/15</span>
+            </header>
+
+            <!-- Progress Bar -->
+            <div class="w-full h-1 bg-white/5 shrink-0">
+                <div id="progress-bar" class="h-full bg-defcon-green shadow-[0_0_10px_#22c55e] transition-all duration-500" style="width: 0%;"></div>
+            </div>
+
+            <!-- Scrollable Content Area -->
+            <div class="flex-1 overflow-y-auto no-scrollbar p-6 flex flex-col relative bg-gradient-to-b from-defcon-black to-defcon-dark">
+                
+                <!-- Question Text -->
+                <h2 id="q-text" class="text-xl font-bold text-white mb-8 leading-relaxed font-base border-l-4 border-defcon-green pl-4 bg-white/5 p-4 rounded-r">
+                    Question goes here?
+                </h2>
+
+                <!-- Options Grid -->
+                <div id="options-container" class="flex flex-col gap-4 mb-8">
+                    <!-- Options injected via JS -->
+                </div>
+
+                <!-- Spacer -->
+                <div class="flex-1"></div>
+
+                <!-- Feedback Area -->
+                <div id="feedback-area" class="hidden mb-6 p-4 font-tech text-xs font-bold border border-current bg-black/60 rounded">
+                    Feedback goes here
+                </div>
+
+            </div>
+
+            <!-- Bottom Action Bar -->
+            <div class="p-4 bg-black/90 border-t border-white/5 shrink-0">
+                <button id="btn-next" onclick="handleNext()" disabled class="tech-btn text-base">
+                    CONFIRM DATA
+                </button>
+            </div>
+        </div>
+
+        <!-- SCREEN 3: RESULTS -->
+        <div id="screen-results" class="screen flex flex-col relative overflow-hidden">
+            <header class="bg-black/80 text-defcon-muted p-4 shrink-0 text-center border-b border-white/5">
+                <span class="font-tech uppercase tracking-widest text-[10px]">SCAN COMPLETE</span>
+            </header>
+
+            <div class="flex-1 flex flex-col items-center justify-center p-8 text-center z-10">
+                <div id="result-icon" class="text-7xl mb-6 drop-shadow-[0_0_20px_#22c55e]">🛸</div>
+                <h1 id="result-title" class="text-3xl font-tech font-black text-white uppercase tracking-widest mb-2">Commander</h1>
+                <p id="result-subtitle" class="text-sm font-tech text-defcon-muted mb-8 uppercase tracking-widest">Accuracy: <span id="final-score" class="text-defcon-green">15</span> / 15</p>
+                
+                <div class="w-full bg-defcon-green/5 p-6 border border-defcon-green/20 mb-10 rounded">
+                    <p id="result-msg" class="font-tech text-xs text-defcon-text leading-relaxed uppercase tracking-widest">
+                        "Threat neutralized. Your predictions were accurate."
+                    </p>
+                </div>
+
+                <button onclick="restartApp()" class="w-full tech-btn text-sm py-4">
+                    [ RESTART RADAR ]
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // --- 1. Questions Database ---
+        const questions = [
+            {
+                category: "Lexicon",
+                question: "What does 'Extraterrestrial' mean?",
+                options: ["From outside the Earth.", "A secret military weapon.", "A natural disaster."],
+                correctIndex: 0,
+                explanation: "Extra (outside) + Terrestrial (Earth). Aliens are extraterrestrial."
+            },
+            {
+                category: "Lexicon",
+                question: "If a species or a person is 'Hostile', they are...",
+                options: ["Friendly and peaceful.", "Unfriendly and acting like an enemy.", "Confused and lost."],
+                correctIndex: 1,
+                explanation: "Hostile means aggressive or ready to attack."
+            },
+            {
+                category: "Science",
+                question: "What is the Fermi Paradox?",
+                options: [
+                    "The theory that the universe is ending.",
+                    "The contradiction between the high probability of alien life and the lack of evidence.",
+                    "A mathematical equation to build spaceships."
+                ],
+                correctIndex: 1,
+                explanation: "The paradox asks: If there are so many planets, where is everybody?"
+            },
+            {
+                category: "Modals: Speculation",
+                question: "If you are 90% sure that something is TRUE based on evidence, you use...",
+                options: ["Might be", "Can't be", "Must be"],
+                correctIndex: 2,
+                explanation: "'The sky is falling. It MUST BE an attack.'"
+            },
+            {
+                category: "Modals: Speculation",
+                question: "If you think something is possible (50% sure), you use...",
+                options: ["Must be", "Might be / Could be", "Will be"],
+                correctIndex: 1,
+                explanation: "'It MIGHT BE a natural phenomenon. We don't know yet.'"
+            },
+            {
+                category: "Modals: Speculation",
+                question: "Complete: 'It ___ be an airplane. It is the size of a city!' (90% sure it is FALSE).",
+                options: ["mustn't", "can't", "might not"],
+                correctIndex: 1,
+                explanation: "We use 'CAN'T BE' to say we are almost certain something is impossible."
+            },
+            {
+                category: "Modals: Speculation",
+                question: "Complete: 'The power went out globally. It ___ be a simple storm.'",
+                options: ["can't", "must", "might"],
+                correctIndex: 0,
+                explanation: "A simple storm cannot cause a global blackout. It CAN'T BE."
+            },
+            {
+                category: "Future Forms",
+                question: "Which future form is best used for a prediction based on PRESENT EVIDENCE?",
+                options: ["Will", "Going to", "Present Continuous"],
+                correctIndex: 1,
+                explanation: "'Look at that spaceship! It is GOING TO crash!'"
+            },
+            {
+                category: "Future Forms",
+                question: "Which future form is used for a prediction based on a PERSONAL BELIEF or OPINION?",
+                options: ["Will", "Going to", "Present Simple"],
+                correctIndex: 0,
+                explanation: "'I think humanity WILL fight back.'"
+            },
+            {
+                category: "Future Forms",
+                question: "Complete based on evidence: 'They are aiming their weapons! They ___ attack!'",
+                options: ["will", "are going to", "might"],
+                correctIndex: 1,
+                explanation: "You can see the evidence (aiming), so use 'are going to'."
+            },
+            {
+                category: "Future Forms",
+                question: "Complete based on belief: 'I promise, everything ___ be okay.'",
+                options: ["is going to", "will", "must"],
+                correctIndex: 1,
+                explanation: "Promises and personal assurances use 'WILL'."
+            },
+            {
+                category: "Grammar Mix",
+                question: "Rewrite using a modal: 'I am almost certain those are aliens.'",
+                options: [
+                    "Those might be aliens.",
+                    "Those can't be aliens.",
+                    "Those must be aliens."
+                ],
+                correctIndex: 2,
+                explanation: "90% certain = MUST BE."
+            },
+            {
+                category: "Grammar Mix",
+                question: "Rewrite using a modal: 'It is impossible that we are alone.'",
+                options: [
+                    "We can't be alone.",
+                    "We mustn't be alone.",
+                    "We shouldn't be alone."
+                ],
+                correctIndex: 0,
+                explanation: "Impossible = CAN'T BE."
+            },
+            {
+                category: "Context",
+                question: "In the trailer, do we see the aliens clearly?",
+                options: [
+                    "Yes, they look like green monsters.",
+                    "No, the threat is invisible or hidden.",
+                    "Yes, they look like robots."
+                ],
+                correctIndex: 1,
+                explanation: "The horror of the trailer relies on the fear of the unknown."
+            },
+            {
+                category: "Context",
+                question: "What happens during the 'Global Blackout'?",
+                options: [
+                    "The sun disappears.",
+                    "All communication and power systems fail.",
+                    "Everyone goes to sleep."
+                ],
+                correctIndex: 1,
+                explanation: "A blackout refers to a massive failure of power/electricity."
+            }
+        ];
+
+        // --- 2. App State & Logic ---
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let hasAnswered = false;
+        let selectedIdx = null;
+
+        function startQuiz() {
+            currentQuestionIndex = 0; score = 0;
+            switchScreen('screen-login', 'screen-quiz');
+            loadQuestion();
+        }
+
+        function switchScreen(oldId, newId) {
+            const oldScreen = document.getElementById(oldId);
+            const newScreen = document.getElementById(newId);
+            if(oldScreen) oldScreen.classList.replace('active', 'previous');
+            if(newScreen) {
+                newScreen.classList.remove('previous');
+                newScreen.classList.add('active');
+            }
+        }
+
+        function loadQuestion() {
+            hasAnswered = false;
+            selectedIdx = null;
+            const q = questions[currentQuestionIndex];
+            
+            const counter = document.getElementById('q-counter');
+            const category = document.getElementById('q-category');
+            const qText = document.getElementById('q-text');
+            const progressBar = document.getElementById('progress-bar');
+            
+            if(counter) counter.innerText = `${currentQuestionIndex + 1}/15`;
+            if(category) category.innerText = q.category;
+            if(qText) qText.innerText = q.question;
+            if(progressBar) progressBar.style.width = `${(currentQuestionIndex / 15) * 100}%`;
+            
+            const container = document.getElementById('options-container');
+            if(container) {
+                container.innerHTML = '';
+                q.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerText = opt;
+                    btn.onclick = () => selectOption(idx, btn);
+                    container.appendChild(btn);
+                });
+            }
+
+            const nextBtn = document.getElementById('btn-next');
+            if(nextBtn) {
+                nextBtn.disabled = true;
+                nextBtn.innerText = "CONFIRM DATA";
+            }
+            const fb = document.getElementById('feedback-area');
+            if(fb) fb.classList.add('hidden');
+        }
+
+        function selectOption(idx, btn) {
+            if(hasAnswered) return;
+            selectedIdx = idx;
+            document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            const nextBtn = document.getElementById('btn-next');
+            if(nextBtn) nextBtn.disabled = false;
+        }
+
+        function handleNext() {
+            if(!hasAnswered) {
+                checkAnswer();
+            } else {
+                currentQuestionIndex++;
+                if(currentQuestionIndex < 15) loadQuestion();
+                else finishQuiz();
+            }
+        }
+
+        function checkAnswer() {
+            hasAnswered = true;
+            const q = questions[currentQuestionIndex];
+            const btns = document.querySelectorAll('.option-btn');
+            const fb = document.getElementById('feedback-area');
+            const nextBtn = document.getElementById('btn-next');
+
+            if(selectedIdx === q.correctIndex) {
+                score++;
+                if(btns[selectedIdx]) btns[selectedIdx].classList.add('correct');
+                if(fb) {
+                    fb.classList.remove('hidden');
+                    fb.className = "mb-6 p-4 font-tech text-sm tracking-widest border border-green-500 text-green-400 bg-green-900/20 rounded";
+                    fb.innerText = "> VERIFIED: " + q.explanation;
+                }
+            } else {
+                if(btns[selectedIdx]) btns[selectedIdx].classList.add('wrong');
+                if(btns[q.correctIndex]) btns[q.correctIndex].classList.add('correct');
+                if(fb) {
+                    fb.classList.remove('hidden');
+                    fb.className = "mb-6 p-4 font-tech text-sm tracking-widest border border-red-500 text-red-400 bg-red-900/20 rounded";
+                    fb.innerText = "> ANOMALY: " + q.explanation;
+                }
+            }
+            if(nextBtn) nextBtn.innerText = currentQuestionIndex === 14 ? "[ ASSESS RESULTS ]" : "[ NEXT TARGET ]";
+        }
+
+        function finishQuiz() {
+            switchScreen('screen-quiz', 'screen-results');
+            const scoreEl = document.getElementById('final-score');
+            const titleEl = document.getElementById('result-title');
+            const iconEl = document.getElementById('result-icon');
+            const msgEl = document.getElementById('result-msg');
+            
+            if(scoreEl) scoreEl.innerText = score;
+            if(titleEl) {
+                if(score >= 13) {
+                    titleEl.innerText = "Global Commander";
+                    iconEl.innerText = "🌍";
+                    iconEl.className = "text-7xl mb-6 drop-shadow-[0_0_20px_#22c55e]";
+                    msgEl.innerText = "\"Threat neutralized. Your predictions were completely accurate.\"";
+                }
+                else if(score >= 8) {
+                    titleEl.innerText = "Radar Technician";
+                    iconEl.innerText = "📡";
+                    iconEl.className = "text-7xl mb-6 drop-shadow-[0_0_20px_#f59e0b]";
+                    msgEl.innerText = "\"Good effort. Review the Modals of Speculation before the next wave.\"";
+                }
+                else {
+                    titleEl.innerText = "Abducted";
+                    iconEl.innerText = "🛸";
+                    iconEl.className = "text-7xl mb-6 drop-shadow-[0_0_20px_#ef4444]";
+                    msgEl.innerText = "\"System Failure. You couldn't predict their next move. Reboot immediately.\"";
+                }
+            }
+        }
+
+        function restartApp() { switchScreen('screen-results', 'screen-login'); }
+
+        // Initialize clock
+        window.onload = function() {
+            const updateTime = () => {
+                const now = new Date();
+                const clockEl = document.getElementById('clock');
+                if(clockEl) clockEl.innerText = now.getHours().toString().padStart(2,'0') + ":" + now.getMinutes().toString().padStart(2,'0');
+            };
+            updateTime();
+            setInterval(updateTime, 60000);
+        };
+    </script>
+</body>
+</html>
